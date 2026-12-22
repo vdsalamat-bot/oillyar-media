@@ -52,7 +52,7 @@ const go=p=>{history.pushState({},'',p);dispatchEvent(new PopStateEvent('popstat
 const names=()=>[...document.querySelectorAll('a[class*=title][href^="/edit-product/"]')].map(a=>[a.getAttribute('href').split('/').pop(),S.norm(a.innerText)]);
 // برگشت به فهرست تا وقتی اینترنت برگردد و فهرست واقعاً بار شود؛ خروجی: کالاهای تازه فهرست
 S.home=async()=>{for(let i=0;i<120;i++){go(i%2?'/':'/products');await sl(1500);go('/products');await sl(8000);const n=names();if(n.length)return n;await sl(20000)}throw new Error('offline')};
-S.hard=/rejected|category|mismatch|no sku/;
+S.hard=/rejected|category|mismatch|no sku|published/; // published = معلوم نیست ثبت شده؛ خودکار تکرار نشود
 S.run=async(l=S.order)=>{if(S.running)return;S.running=true;S.stop=false;const tries={};
  try{for(let k=0;k<l.length;k++){const s=l[k];if(S.stop)break;if(S.done.includes(s)||S.bad[s])continue;
   try{await S.one(s)}catch(e){const m=String(e).slice(0,200);S.log.push(['ERR',s,m]);
