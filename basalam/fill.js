@@ -54,5 +54,21 @@ S.run=async(l=S.order)=>{if(S.running)return;S.running=true;S.stop=false;let row
   try{await S.one(s);row=0}catch(e){const m=String(e).slice(0,200);S.log.push(['ERR',s,m]);S.bad[s]=m;localStorage.setItem('arkBad',JSON.stringify(S.bad));row++;await S.exit();if(row>=3||location.pathname!='/products')break}
   await sl(4000)}
  S.running=false};
-S.st=()=>JSON.stringify({wk:!!wk,bad:S.bad,done:S.done.length,run:S.running,path:location.pathname,last:S.log.slice(-6),odd:S.log.filter(x=>x[0]!='ERR'&&!/^(فیلتر خودرو|روغن خودرو|فرز و پروفیل بر)$/.test(x[1]))});
+// تطبیق فهرست پنل ({id:name}) با products.json؛ پنل نیم‌فاصله را فاصله می‌کند
+S.norm=t=>t.replace(/[\u200c\u200f\s]+/g,' ').replace(/ي/g,'ی').replace(/ك/g,'ک').trim();
+S.match=m=>{const by={};S.P.forEach(p=>by[S.norm(p.name)]=p.sku);S.ids={};const miss=[];for(const [id,n] of Object.entries(m)){const k=by[S.norm(n)];if(!k)miss.push(n);else if(S.ids[k])miss.push('DUP '+n);else S.ids[k]=id}S.mark(Object.keys(S.ids));return miss};
+S.fixed=JSON.parse(localStorage.getItem('arkFixed')||'{}');
+S.fix1=async sku=>{const p=S.P.find(x=>x.sku==sku),path='/edit-product/'+S.ids[sku];
+ history.pushState({},'',path);dispatchEvent(new PopStateEvent('popstate',{state:{}}));
+ await until(()=>location.pathname==path&&qn('name')&&S.norm(qn('name').value)==S.norm(p.name)&&qn('price')?.value&&qn('description').value,'editform',40000);await sl(1200);
+ if(qn('description').value!=p.desc||num(qn('price').value)!=p.toman){
+  set('description',p.desc);set('price',''+p.toman);await sl(1000);
+  if(qn('description').value!=p.desc||num(qn('price').value)!=p.toman)throw new Error('mismatch');
+  btn('ویرایش محصول').click();
+  await until(()=>{if(location.pathname=='/products')return 1;const m=document.body.innerText.match(/.*غیرمجاز.*/);if(m)throw new Error('rejected '+m[0].slice(0,120))},'saved',60000);
+ }
+ S.fixed[sku]=p.toman;localStorage.setItem('arkFixed',JSON.stringify(S.fixed));await sl(2500)};
+S.fix=async l=>{if(S.running)return;S.running=true;S.stop=false;let row=0;for(const s of l){if(S.stop)break;const p=S.P.find(x=>x.sku==s);if(S.fixed[s]==p.toman)continue;
+  try{await S.fix1(s);S.log.push(['FIX',s,p.toman]);row=0}catch(e){S.log.push(['ERR','fix '+s,String(e).slice(0,200)]);if(++row>=3)break;if(location.pathname!='/products'){history.pushState({},'','/products');dispatchEvent(new PopStateEvent('popstate',{state:{}}));await sl(4000)}}}S.running=false};
+S.st=()=>JSON.stringify({wk:!!wk,fixed:Object.keys(S.fixed).length,bad:S.bad,done:S.done.length,run:S.running,path:location.pathname,last:S.log.slice(-6),odd:S.log.filter(x=>!/^(ERR|FIX)$/.test(x[0])&&!/^(فیلتر خودرو|روغن خودرو|فرز و پروفیل بر)$/.test(x[1]))});
 })();
