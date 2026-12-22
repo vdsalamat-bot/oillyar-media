@@ -49,7 +49,7 @@ S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  S.log.push([sku,cat,fee,p.toman,Math.round((Date.now()-t0)/1000)])};
 S.bad=JSON.parse(localStorage.getItem('arkBad')||'{}');
 const go=p=>{history.pushState({},'',p);dispatchEvent(new PopStateEvent('popstate',{state:{}}))};
-const names=()=>[...document.querySelectorAll('a[class*=title][href^="/edit-product/"]')].map(a=>[a.getAttribute('href').split('/').pop(),S.norm(a.innerText)]);
+const names=()=>{const m={};document.querySelectorAll('a[href^="/edit-product/"]').forEach(a=>{const t=S.norm(a.innerText||a.querySelector('img')?.alt||''),id=a.getAttribute('href').split('/').pop();if(t.length>(m[id]||'').length)m[id]=t});return Object.entries(m).filter(x=>x[1])};
 // برگشت به فهرست تا وقتی اینترنت برگردد و فهرست واقعاً بار شود؛ خروجی: کالاهای تازه فهرست
 S.home=async()=>{for(let i=0;i<120;i++){go(i%2?'/':'/products');await sl(1500);go('/products');await sl(8000);const n=names();if(n.length)return n;await sl(20000)}throw new Error('offline')};
 S.hard=/rejected|category|mismatch|no sku|published/; // published = معلوم نیست ثبت شده؛ خودکار تکرار نشود
@@ -80,6 +80,7 @@ S.fix=async l=>{if(S.running)return;S.running=true;S.stop=false;const tries={};
  try{for(let k=0;k<l.length;k++){const s=l[k];if(S.stop)break;const p=S.P.find(x=>x.sku==s);if(S.fixed[s]==p.toman)continue;
   try{await S.fix1(s);S.log.push(['FIX',s,p.toman])}catch(e){S.log.push(['ERR','fix '+s,String(e).slice(0,200)]);await S.home();tries[s]=(tries[s]||0)+1;if(tries[s]<5)k--}}}catch(e){S.log.push(['ERR','fix',String(e)])}
  S.running=false};
-S.all=async()=>{await S.fix(Object.keys(S.ids));if(!S.stop)await S.run()};
-S.st=()=>JSON.stringify({wk:!!wk,fixed:Object.keys(S.fixed).length,bad:S.bad,done:S.done.length,run:S.running,path:location.pathname,last:S.log.slice(-6),odd:S.log.filter(x=>!/^(ERR|FIX)$/.test(x[0])&&!/^(فیلتر خودرو|روغن خودرو|فرز و پروفیل بر)$/.test(x[1]))});
+S.sync=async()=>{const n=await S.home(),by={},add=[];S.P.forEach(p=>by[S.norm(p.name)]=p.sku);n.forEach(([id,x])=>{const s=by[x];if(s&&!S.ids[s]){S.ids[s]=id;add.push(s)}});S.mark(add);localStorage.setItem('arkIds',JSON.stringify(S.ids));return add};
+S.all=async()=>{S.log.push(['SYNC',(await S.sync()).join(',')]);await S.fix(Object.keys(S.ids));if(!S.stop)await S.run()};
+S.st=()=>JSON.stringify({wk:!!wk,fixed:Object.keys(S.fixed).length,bad:S.bad,done:S.done.length,run:S.running,path:location.pathname,last:S.log.slice(-6),odd:S.log.filter(x=>!/^(ERR|FIX|SYNC)$/.test(x[0])&&!/^(فیلتر خودرو|روغن خودرو|فرز و پروفیل بر)$/.test(x[1]))});
 })();
