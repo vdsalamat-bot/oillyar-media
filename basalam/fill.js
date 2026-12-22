@@ -3,6 +3,7 @@
 W.cancelAnimationFrame=i=>clearTimeout(i);
 let wk=null,wid=0;const wcb={};try{wk=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])'])));wk.onmessage=e=>{const f=wcb[e.data];delete wcb[e.data];f&&f()};wk.onerror=()=>{wk=null}}catch(e){wk=null}
 // تایمر Worker در تب پشت کند نمی‌شود؛ setTimeout هم پشتیبان است
+if(!document.getElementById('arkcss')){const c=document.createElement('style');c.id='arkcss';c.textContent='*,*::before,*::after{transition:none!important;animation:none!important}';document.head.append(c)}
 const sl=ms=>new Promise(r=>{setTimeout(r,ms);if(wk){const i=++wid;wcb[i]=r;wk.postMessage([i,ms])}});
 W.requestAnimationFrame=cb=>{sl(16).then(()=>cb(performance.now()));return 0};
 const until=async(f,l,t=150000)=>{const s=Date.now();while(Date.now()-s<t){const x=f();if(x)return x;await sl(300)}throw new Error('timeout '+l)};
@@ -42,9 +43,16 @@ S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  const m=document.body.textContent.match(/کارمزد دسته ([^:]+):\s*([\d.]+%)/),cat=m?m[1]:'',fee=m?m[2]:'';const v=n=>qn(n).value;
  if(v('name')!=p.name||v('description')!=p.desc||num(v('price'))!=p.toman||num(v('stock'))!=p.stock||num(v('weight'))!=p.w||num(v('packageWeight'))!=p.pw||num(v('preparation'))!=p.prep)throw new Error('mismatch');
  if(!catok(sku,cat))throw new Error('category '+cat);
- (await until(()=>btn('انتشار محصول'),'pub')).click();S.done.push(sku);save();
- await until(()=>location.pathname=='/products','published',180000);await sl(3000);
+ (await until(()=>btn('انتشار محصول'),'pub')).click();
+ await until(()=>{if(location.pathname=='/products')return 1;const m=document.body.innerText.match(/.*غیرمجاز.*/);if(m)throw new Error('rejected '+m[0].slice(0,120))},'published',120000);
+ S.done.push(sku);save();await sl(3000);
  S.log.push([sku,cat,fee,p.toman,Math.round((Date.now()-t0)/1000)])};
-S.run=async(l=S.order)=>{if(S.running)return;S.running=true;S.stop=false;for(const s of l){if(S.stop)break;if(S.done.includes(s))continue;try{await S.one(s)}catch(e){S.log.push(['ERR',s,String(e).slice(0,200)]);break}await sl(4000)}S.running=false};
-S.st=()=>JSON.stringify({wk:!!wk,done:S.done.length,run:S.running,path:location.pathname,last:S.log.slice(-6),odd:S.log.filter(x=>x[0]!='ERR'&&!/^(فیلتر خودرو|روغن خودرو|فرز و پروفیل بر)$/.test(x[1]))});
+S.bad=JSON.parse(localStorage.getItem('arkBad')||'{}');
+S.exit=async()=>{for(let i=0;i<4&&location.pathname!='/products';i++){history.back();await sl(3000)}};
+S.run=async(l=S.order)=>{if(S.running)return;S.running=true;S.stop=false;let row=0;
+ for(const s of l){if(S.stop)break;if(S.done.includes(s)||S.bad[s])continue;
+  try{await S.one(s);row=0}catch(e){const m=String(e).slice(0,200);S.log.push(['ERR',s,m]);S.bad[s]=m;localStorage.setItem('arkBad',JSON.stringify(S.bad));row++;await S.exit();if(row>=3||location.pathname!='/products')break}
+  await sl(4000)}
+ S.running=false};
+S.st=()=>JSON.stringify({wk:!!wk,bad:S.bad,done:S.done.length,run:S.running,path:location.pathname,last:S.log.slice(-6),odd:S.log.filter(x=>x[0]!='ERR'&&!/^(فیلتر خودرو|روغن خودرو|فرز و پروفیل بر)$/.test(x[1]))});
 })();
