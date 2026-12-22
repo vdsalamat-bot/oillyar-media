@@ -1,8 +1,11 @@
 // پر کردن فرم «افزودن محصول» غرفه باسلام از روی products.json (بدون رمز و کلید)
 (()=>{const B='https://raw.githubusercontent.com/vdsalamat-bot/oillyar-media/main/basalam/';const W=window;
-W.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),16);W.cancelAnimationFrame=i=>clearTimeout(i);
-const sl=ms=>new Promise(r=>setTimeout(r,ms));
-const until=async(f,l,t=40000)=>{const s=Date.now();while(Date.now()-s<t){const x=f();if(x)return x;await sl(300)}throw new Error('timeout '+l)};
+W.cancelAnimationFrame=i=>clearTimeout(i);
+let wk=null,wid=0;const wcb={};try{wk=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])'])));wk.onmessage=e=>{const f=wcb[e.data];delete wcb[e.data];f&&f()};wk.onerror=()=>{wk=null}}catch(e){wk=null}
+// تایمر Worker در تب پشت کند نمی‌شود؛ setTimeout هم پشتیبان است
+const sl=ms=>new Promise(r=>{setTimeout(r,ms);if(wk){const i=++wid;wcb[i]=r;wk.postMessage([i,ms])}});
+W.requestAnimationFrame=cb=>{sl(16).then(()=>cb(performance.now()));return 0};
+const until=async(f,l,t=150000)=>{const s=Date.now();while(Date.now()-s<t){const x=f();if(x)return x;await sl(300)}throw new Error('timeout '+l)};
 const q=s=>document.querySelector(s),qn=n=>q(`[name="${n}"]`);
 const vis=e=>e.getClientRects().length;
 const btn=t=>[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==t&&vis(b)&&!b.disabled);
@@ -19,6 +22,8 @@ S.load=async()=>{S.P=await (await fetch(B+'products.json')).json();
  const o=s=>s.startsWith('ALKO')?(s.endsWith('208L')?4:0):s.startsWith('KEYNO')?1:s.startsWith('COMODO')?3:2;
  S.order=S.P.map(p=>p.sku).sort((a,b)=>o(a)-o(b));return S.P.length};
 S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
+ const resume=location.pathname=='/create-product'&&qn('name')?.value==p.name&&qn('description').value==p.desc;
+ if(!resume){
  if(location.pathname!='/products')throw new Error('not on products');
  (await until(()=>leaf('افزودن محصول'),'add')).click();
  (await until(()=>leaf('افزودن دستی'),'manual')).click();
@@ -28,7 +33,8 @@ S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  if(qn('name').value)throw new Error('form not empty');
  const dt=new DataTransfer();dt.items.add(new File([b],sku+'.jpg',{type:'image/jpeg'}));i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));
  const ok=await until(()=>btn('تایید'),'crop');await sl(1500);ok.click();await until(()=>!btn('تایید'),'cropclose');await sl(1500);
- set('name',p.name);set('description',p.desc);await until(()=>qn('price')&&/کارمزد دسته/.test(document.body.textContent),'category');await sl(2000);
+ set('name',p.name);set('description',p.desc);}
+ await until(()=>qn('price')&&/کارمزد دسته/.test(document.body.textContent),'category');await sl(2000);
  set('unitQuantity','1');set('price',''+p.toman);set('stock',''+p.stock);set('weight',''+p.w);set('packageWeight',''+p.pw);set('preparation',''+p.prep);
  const u=[...document.querySelectorAll('input')].find(e=>e.placeholder=='انتخاب کن');u.click();
  const r=await until(()=>q('input[type=radio][value="6304"]'),'unit');await sl(600);r.click();await until(()=>u.value=='عددی','unitval');
@@ -37,8 +43,8 @@ S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  if(v('name')!=p.name||v('description')!=p.desc||num(v('price'))!=p.toman||num(v('stock'))!=p.stock||num(v('weight'))!=p.w||num(v('packageWeight'))!=p.pw||num(v('preparation'))!=p.prep)throw new Error('mismatch');
  if(!catok(sku,cat))throw new Error('category '+cat);
  (await until(()=>btn('انتشار محصول'),'pub')).click();S.done.push(sku);save();
- await until(()=>location.pathname=='/products','published',90000);await sl(3000);
+ await until(()=>location.pathname=='/products','published',180000);await sl(3000);
  S.log.push([sku,cat,fee,p.toman,Math.round((Date.now()-t0)/1000)])};
 S.run=async(l=S.order)=>{if(S.running)return;S.running=true;S.stop=false;for(const s of l){if(S.stop)break;if(S.done.includes(s))continue;try{await S.one(s)}catch(e){S.log.push(['ERR',s,String(e).slice(0,200)]);break}await sl(4000)}S.running=false};
-S.st=()=>JSON.stringify({done:S.done.length,run:S.running,path:location.pathname,last:S.log.slice(-6),odd:S.log.filter(x=>x[0]!='ERR'&&!/^(فیلتر خودرو|روغن خودرو|فرز و پروفیل بر)$/.test(x[1]))});
+S.st=()=>JSON.stringify({wk:!!wk,done:S.done.length,run:S.running,path:location.pathname,last:S.log.slice(-6),odd:S.log.filter(x=>x[0]!='ERR'&&!/^(فیلتر خودرو|روغن خودرو|فرز و پروفیل بر)$/.test(x[1]))});
 })();
