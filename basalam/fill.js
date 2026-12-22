@@ -44,7 +44,7 @@ S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  if(v('name')!=p.name||v('description')!=p.desc||num(v('price'))!=p.toman||num(v('stock'))!=p.stock||num(v('weight'))!=p.w||num(v('packageWeight'))!=p.pw||num(v('preparation'))!=p.prep)throw new Error('mismatch');
  if(!catok(sku,cat))throw new Error('category '+cat);
  (await until(()=>btn('انتشار محصول'),'pub')).click();
- await until(()=>{if(location.pathname=='/products')return 1;const m=document.body.innerText.match(/.*غیرمجاز.*/);if(m)throw new Error('rejected '+m[0].slice(0,120))},'published',120000);
+ await until(()=>{if(location.pathname=='/products')return 1;const m=document.body.innerText.match(/.*(?:غیرمجاز|استفاده نکنید).*/);if(m)throw new Error('rejected '+m[0].slice(0,120))},'published',120000);
  S.done.push(sku);save();await sl(3000);
  S.log.push([sku,cat,fee,p.toman,Math.round((Date.now()-t0)/1000)])};
 S.bad=JSON.parse(localStorage.getItem('arkBad')||'{}');
@@ -73,7 +73,7 @@ S.fix1=async sku=>{const p=S.P.find(x=>x.sku==sku),path='/edit-product/'+S.ids[s
   set('description',p.desc);set('price',''+p.toman);await sl(1000);
   if(qn('description').value!=p.desc||num(qn('price').value)!=p.toman)throw new Error('mismatch');
   btn('ویرایش محصول').click();
-  await until(()=>{if(location.pathname=='/products')return 1;const m=document.body.innerText.match(/.*غیرمجاز.*/);if(m)throw new Error('rejected '+m[0].slice(0,120))},'saved',60000);
+  await until(()=>{if(location.pathname=='/products')return 1;const m=document.body.innerText.match(/.*(?:غیرمجاز|استفاده نکنید).*/);if(m)throw new Error('rejected '+m[0].slice(0,120))},'saved',60000);
  }
  S.fixed[sku]=p.toman;localStorage.setItem('arkFixed',JSON.stringify(S.fixed));await sl(2500)};
 S.fix=async l=>{if(S.running)return;S.running=true;S.stop=false;const tries={};
