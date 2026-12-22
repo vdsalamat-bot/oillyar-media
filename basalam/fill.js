@@ -16,12 +16,21 @@ const num=s=>+s.replace(/\D/g,'');
 const isDisc=s=>/^(KEYNO|COMODO)/.test(s);
 const brand=s=>s.startsWith('ALKO')?'آلکو':s.startsWith('KEYNO')?'کی‌نو':s.startsWith('COMODO')?'کومودو':'یونیک';
 const catok=(s,c)=>(s.startsWith('ALKO')?/روغن/:isDisc(s)?/فرز|ابزار/:/فیلتر/).test(c);
+const catnow=()=>(document.body.textContent.match(/کارمزد دسته ([^:]+):/)||[])[1]||'';
 const S=W.ARK={log:[],stop:false,running:false,done:JSON.parse(localStorage.getItem('arkDone')||'[]'),P:null};
 const save=()=>localStorage.setItem('arkDone',JSON.stringify(S.done));
 S.mark=l=>{l.forEach(x=>S.done.includes(x)||S.done.push(x));save()};
 S.load=async()=>{S.P=await (await fetch(B+'products.json')).json();
  const o=s=>s.startsWith('ALKO')?(s.endsWith('208L')?4:0):s.startsWith('KEYNO')?1:s.startsWith('COMODO')?3:2;
  S.order=S.P.map(p=>p.sku).sort((a,b)=>o(a)-o(b));return S.P.length};
+// انتخاب دستی دسته وقتی باسلام دسته‌ای پیدا نکند یا اشتباه بگذارد
+S.pick=async sku=>{const want=sku.startsWith('ALKO')?'روغن خودرو':isDisc(sku)?'فرز و پروفیل بر':'فیلتر خودرو';
+ (await until(()=>btn('انتخاب دسته‌بندی')||btn('تغییر دسته‌بندی')||leaf('انتخاب دسته‌بندی')||leaf('تغییر دسته‌بندی'),'pickbtn',20000)).click();
+ const e=await until(()=>[...document.querySelectorAll('input')].find(e=>/وجو در دسته/.test(e.placeholder)&&!e.disabled),'picksearch',30000);await sl(1500);
+ e.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,want);e.dispatchEvent(new Event('input',{bubbles:true}));
+ const l=await until(()=>[...document.querySelectorAll('label.bs-radio')].find(l=>S.norm(l.innerText)==S.norm(want)),'pickradio',20000);await sl(800);l.querySelector('input').click();await sl(1200);
+ [...document.querySelectorAll('button')].find(b=>/تأیید دسته/.test(b.innerText)).click();
+ await until(()=>qn('price')&&catok(sku,catnow()),'pickdone',30000);await sl(1500)};
 S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  const resume=location.pathname=='/create-product'&&qn('name')?.value==p.name&&qn('description').value==p.desc;
  if(!resume){
@@ -35,7 +44,8 @@ S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  const dt=new DataTransfer();dt.items.add(new File([b],sku+'.jpg',{type:'image/jpeg'}));i.files=dt.files;i.dispatchEvent(new Event('change',{bubbles:true}));
  const ok=await until(()=>btn('تایید'),'crop');await sl(1500);ok.click();await until(()=>!btn('تایید'),'cropclose');await sl(1500);
  set('name',p.name);set('description',p.desc);}
- await until(()=>qn('price')&&/کارمزد دسته/.test(document.body.textContent),'category');await sl(2000);
+ await until(()=>qn('price')&&/کارمزد دسته/.test(document.body.textContent),'category',30000).catch(()=>0);await sl(2000);
+ if(!catok(sku,catnow()))await S.pick(sku);
  set('unitQuantity','1');set('price',''+p.toman);set('stock',''+p.stock);set('weight',''+p.w);set('packageWeight',''+p.pw);set('preparation',''+p.prep);
  const u=[...document.querySelectorAll('input')].find(e=>e.placeholder=='انتخاب کن');u.click();
  const r=await until(()=>q('input[type=radio][value="6304"]'),'unit');await sl(600);r.click();await until(()=>u.value=='عددی','unitval');
