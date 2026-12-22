@@ -45,7 +45,7 @@ S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  if(!catok(sku,cat))throw new Error('category '+cat);
  (await until(()=>btn('انتشار محصول'),'pub')).click();
  await until(()=>{if(location.pathname=='/products')return 1;const x=document.body.innerText;if(x.includes('بارگذاری تصویر الزامیه'))throw new Error('no image');const m=x.match(/.*(?:غیرمجاز|استفاده نکنید).*/);if(m)throw new Error('rejected '+m[0].slice(0,120))},'published',150000);
- S.done.push(sku);save();await sl(3000);
+ S.done.push(sku);save();S.fixed[sku]=p.toman;localStorage.setItem('arkFixed',JSON.stringify(S.fixed));await sl(3000);
  S.log.push([sku,cat,fee,p.toman,Math.round((Date.now()-t0)/1000)])};
 S.bad=JSON.parse(localStorage.getItem('arkBad')||'{}');
 const go=p=>{history.pushState({},'',p);dispatchEvent(new PopStateEvent('popstate',{state:{}}))};
