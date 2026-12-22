@@ -48,15 +48,23 @@ S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  S.done.push(sku);save();await sl(3000);
  S.log.push([sku,cat,fee,p.toman,Math.round((Date.now()-t0)/1000)])};
 S.bad=JSON.parse(localStorage.getItem('arkBad')||'{}');
-S.exit=async()=>{for(let i=0;i<4&&location.pathname!='/products';i++){history.back();await sl(3000)}};
-S.run=async(l=S.order)=>{if(S.running)return;S.running=true;S.stop=false;let row=0;
- for(const s of l){if(S.stop)break;if(S.done.includes(s)||S.bad[s])continue;
-  try{await S.one(s);row=0}catch(e){const m=String(e).slice(0,200);S.log.push(['ERR',s,m]);S.bad[s]=m;localStorage.setItem('arkBad',JSON.stringify(S.bad));row++;await S.exit();if(row>=3||location.pathname!='/products')break}
-  await sl(4000)}
+const go=p=>{history.pushState({},'',p);dispatchEvent(new PopStateEvent('popstate',{state:{}}))};
+const names=()=>[...document.querySelectorAll('a[class*=title][href^="/edit-product/"]')].map(a=>[a.getAttribute('href').split('/').pop(),S.norm(a.innerText)]);
+// برگشت به فهرست تا وقتی اینترنت برگردد و فهرست واقعاً بار شود؛ خروجی: کالاهای تازه فهرست
+S.home=async()=>{for(let i=0;i<120;i++){go(i%2?'/':'/products');await sl(1500);go('/products');await sl(8000);const n=names();if(n.length)return n;await sl(20000)}throw new Error('offline')};
+S.hard=/rejected|category|mismatch|no sku/;
+S.run=async(l=S.order)=>{if(S.running)return;S.running=true;S.stop=false;const tries={};
+ try{for(let k=0;k<l.length;k++){const s=l[k];if(S.stop)break;if(S.done.includes(s)||S.bad[s])continue;
+  try{await S.one(s)}catch(e){const m=String(e).slice(0,200);S.log.push(['ERR',s,m]);
+   const n=await S.home(),p=S.P.find(x=>x.sku==s),hit=n.find(x=>x[1]==S.norm(p.name));
+   if(hit){S.ids=S.ids||{};S.ids[s]=hit[0];S.mark([s])}
+   else{tries[s]=(tries[s]||0)+1;if(S.hard.test(m)||tries[s]>=4){S.bad[s]=m;localStorage.setItem('arkBad',JSON.stringify(S.bad))}else k--}}
+  await sl(3000)}}catch(e){S.log.push(['ERR','run',String(e)])}
  S.running=false};
 // تطبیق فهرست پنل ({id:name}) با products.json؛ پنل نیم‌فاصله را فاصله می‌کند
 S.norm=t=>t.replace(/[\u200c\u200f\s]+/g,' ').replace(/ي/g,'ی').replace(/ك/g,'ک').trim();
-S.match=m=>{const by={};S.P.forEach(p=>by[S.norm(p.name)]=p.sku);S.ids={};const miss=[];for(const [id,n] of Object.entries(m)){const k=by[S.norm(n)];if(!k)miss.push(n);else if(S.ids[k])miss.push('DUP '+n);else S.ids[k]=id}S.mark(Object.keys(S.ids));return miss};
+S.match=m=>{const by={};S.P.forEach(p=>by[S.norm(p.name)]=p.sku);S.ids={};const miss=[];for(const [id,n] of Object.entries(m)){const k=by[S.norm(n)];if(!k)miss.push(n);else if(S.ids[k])miss.push('DUP '+n);else S.ids[k]=id}S.mark(Object.keys(S.ids));localStorage.setItem('arkIds',JSON.stringify(S.ids));return miss};
+S.ids=JSON.parse(localStorage.getItem('arkIds')||'{}');
 S.fixed=JSON.parse(localStorage.getItem('arkFixed')||'{}');
 S.fix1=async sku=>{const p=S.P.find(x=>x.sku==sku),path='/edit-product/'+S.ids[sku];
  history.pushState({},'',path);dispatchEvent(new PopStateEvent('popstate',{state:{}}));
@@ -68,7 +76,10 @@ S.fix1=async sku=>{const p=S.P.find(x=>x.sku==sku),path='/edit-product/'+S.ids[s
   await until(()=>{if(location.pathname=='/products')return 1;const m=document.body.innerText.match(/.*غیرمجاز.*/);if(m)throw new Error('rejected '+m[0].slice(0,120))},'saved',60000);
  }
  S.fixed[sku]=p.toman;localStorage.setItem('arkFixed',JSON.stringify(S.fixed));await sl(2500)};
-S.fix=async l=>{if(S.running)return;S.running=true;S.stop=false;let row=0;for(const s of l){if(S.stop)break;const p=S.P.find(x=>x.sku==s);if(S.fixed[s]==p.toman)continue;
-  try{await S.fix1(s);S.log.push(['FIX',s,p.toman]);row=0}catch(e){S.log.push(['ERR','fix '+s,String(e).slice(0,200)]);if(++row>=3)break;if(location.pathname!='/products'){history.pushState({},'','/products');dispatchEvent(new PopStateEvent('popstate',{state:{}}));await sl(4000)}}}S.running=false};
+S.fix=async l=>{if(S.running)return;S.running=true;S.stop=false;const tries={};
+ try{for(let k=0;k<l.length;k++){const s=l[k];if(S.stop)break;const p=S.P.find(x=>x.sku==s);if(S.fixed[s]==p.toman)continue;
+  try{await S.fix1(s);S.log.push(['FIX',s,p.toman])}catch(e){S.log.push(['ERR','fix '+s,String(e).slice(0,200)]);await S.home();tries[s]=(tries[s]||0)+1;if(tries[s]<5)k--}}}catch(e){S.log.push(['ERR','fix',String(e)])}
+ S.running=false};
+S.all=async()=>{await S.fix(Object.keys(S.ids));if(!S.stop)await S.run()};
 S.st=()=>JSON.stringify({wk:!!wk,fixed:Object.keys(S.fixed).length,bad:S.bad,done:S.done.length,run:S.running,path:location.pathname,last:S.log.slice(-6),odd:S.log.filter(x=>!/^(ERR|FIX)$/.test(x[0])&&!/^(فیلتر خودرو|روغن خودرو|فرز و پروفیل بر)$/.test(x[1]))});
 })();
