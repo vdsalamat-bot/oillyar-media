@@ -13,9 +13,9 @@ const btn=t=>[...document.querySelectorAll('button')].find(b=>b.innerText.trim()
 const leaf=t=>[...document.querySelectorAll('button,a,div,span,p')].filter(e=>vis(e)&&e.textContent.replace(/\s+/g,' ').trim()==t).pop();
 const set=(n,v)=>{const e=qn(n);if(!e)throw new Error('no field '+n);const pr=e.tagName=='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;e.focus();Object.getOwnPropertyDescriptor(pr,'value').set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));e.blur()};
 const num=s=>+s.replace(/\D/g,'');
-const isDisc=s=>/^(KEYNO|COMODO)/.test(s);
-const brand=s=>s.startsWith('ALKO')?'آلکو':s.startsWith('KEYNO')?'کی‌نو':s.startsWith('COMODO')?'کومودو':'یونیک';
-const catok=(s,c)=>(s.startsWith('ALKO')?/روغن/:isDisc(s)?/فرز|ابزار/:/فیلتر/).test(c);
+const isIns=s=>s.startsWith('WURNHER');const isDisc=s=>/^(KEYNO|COMODO)/.test(s);
+const brand=s=>s.startsWith('ALKO')?'آلکو':s.startsWith('KEYNO')?'کی‌نو':s.startsWith('COMODO')?'کومودو':isIns(s)?'وورنر':'یونیک';
+const catok=(s,c)=>(isIns(s)?/تجهیزات کارگاهی/:s.startsWith('ALKO')?/روغن/:isDisc(s)?/فرز|ابزار/:/فیلتر/).test(c);
 const catnow=()=>(document.body.textContent.match(/کارمزد دسته ([^:]+):/)||[])[1]||'';
 const S=W.ARK={log:[],stop:false,running:false,done:JSON.parse(localStorage.getItem('arkDone')||'[]'),P:null};
 const save=()=>localStorage.setItem('arkDone',JSON.stringify(S.done));
@@ -24,7 +24,7 @@ S.load=async()=>{S.P=await (await fetch(B+'products.json')).json();
  const o=s=>s.startsWith('ALKO')?(s.endsWith('208L')?4:0):s.startsWith('KEYNO')?1:s.startsWith('COMODO')?3:2;
  S.order=S.P.map(p=>p.sku).sort((a,b)=>o(a)-o(b));return S.P.length};
 // انتخاب دستی دسته وقتی باسلام دسته‌ای پیدا نکند یا اشتباه بگذارد
-S.pick=async sku=>{const want=sku.startsWith('ALKO')?'روغن خودرو':isDisc(sku)?'فرز و پروفیل بر':'فیلتر خودرو';
+S.pick=async sku=>{const want=isIns(sku)?'تجهیزات کارگاهی':sku.startsWith('ALKO')?'روغن خودرو':isDisc(sku)?'فرز و پروفیل بر':'فیلتر خودرو';
  (await until(()=>btn('انتخاب دسته‌بندی')||btn('تغییر دسته‌بندی')||leaf('انتخاب دسته‌بندی')||leaf('تغییر دسته‌بندی'),'pickbtn',20000)).click();
  const e=await until(()=>[...document.querySelectorAll('input')].find(e=>/وجو در دسته/.test(e.placeholder)&&!e.disabled),'picksearch',30000);await sl(1500);
  e.focus();Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,want);e.dispatchEvent(new Event('input',{bubbles:true}));
@@ -46,7 +46,7 @@ S.one=async sku=>{const p=S.P.find(x=>x.sku==sku),t0=Date.now();
  set('name',p.name);set('description',p.desc);}
  await until(()=>qn('price')&&/کارمزد دسته/.test(document.body.textContent),'category',30000).catch(()=>0);await sl(2000);
  if(!catok(sku,catnow()))await S.pick(sku);
- set('unitQuantity','1');set('price',''+p.toman);set('stock',''+p.stock);set('weight',''+p.w);set('packageWeight',''+p.pw);set('preparation',''+p.prep);
+ set('unitQuantity',''+(p.uq||1));set('price',''+p.toman);set('stock',''+p.stock);set('weight',''+p.w);set('packageWeight',''+p.pw);set('preparation',''+p.prep);
  const u=[...document.querySelectorAll('input')].find(e=>e.placeholder=='انتخاب کن');u.click();
  const r=await until(()=>q('input[type=radio][value="6304"]'),'unit');await sl(600);r.click();await until(()=>u.value=='عددی','unitval');
  if(leaf('برند')&&qn('attributes.0.value'))set('attributes.0.value',brand(sku));await sl(1200);
