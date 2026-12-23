@@ -37,6 +37,7 @@ https://arkoil.ir/oil/c/heavy-fuel/
 https://arkoil.ir/oil/c/heavy-hyd/
 https://arkoil.ir/oil/c/heavy-oil/
 https://arkoil.ir/oil/c/heavy-other/
+https://arkoil.ir/oil/c/unik/
 https://arkoil.ir/oil/v/
 https://arkoil.ir/oil/v/bahman-dignity/
 https://arkoil.ir/oil/v/benz/
